@@ -52,6 +52,7 @@
         scroll-y
         :show-scrollbar="false"
         class="grid-area"
+        :scroll-top="gridScrollTop"
         @scroll="handleGridScroll"
       >
         <view
@@ -207,7 +208,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { useToast } from '@/wd'
 import {
   type SegmentItem,
@@ -256,6 +257,7 @@ const dateList = getDates()
 const hourList = Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, i) => START_HOUR + i)
 const displayHours = computed(() => hourList.slice(0, -1)) // exclude END_HOUR
 const activeHour = ref(START_HOUR)
+const gridScrollTop = ref(0)
 
 // 按小时分组当前摄像头片段
 const hourSegments = computed(() => {
@@ -318,27 +320,39 @@ function clearSelection() {
 }
 
 // 滚动到指定小时
+const isProgrammaticScroll = ref(false)
+
 function scrollToHour(hour: number) {
   activeHour.value = hour
-  // 使用 uni.createSelectorQuery 滚动到对应区块
-  const query = uni.createSelectorQuery().in(getCurrentInstance()?.proxy)
-  query.select(`#hour-${hour}`).boundingClientRect((rect: any) => {
-    if (rect) {
-      // approximate scroll
-    }
-  }).exec()
+  nextTick(() => {
+    const query = uni.createSelectorQuery()
+    query.select(`#hour-${hour}`).boundingClientRect()
+    query.select('.grid-area').boundingClientRect()
+    query.select('.grid-area').scrollOffset()
+    query.exec((res) => {
+      if (res && res[0] && res[1] && res[2]) {
+        const targetRect = res[0] as any
+        const gridRect = res[1] as any
+        const scrollInfo = res[2] as any
+        if (targetRect && gridRect && scrollInfo) {
+          isProgrammaticScroll.value = true
+          // 目标位置 = 当前实际滚动位置 + 偏移量，减去 grid padding 让 label 完整可见
+          gridScrollTop.value = scrollInfo.scrollTop + (targetRect.top - gridRect.top) - 12
+          setTimeout(() => { isProgrammaticScroll.value = false }, 300)
+        }
+      }
+    })
+  })
 }
 
-let scrollTicking = false
 function handleGridScroll(e: any) {
-  if (scrollTicking) return
-  scrollTicking = true
-  requestAnimationFrame(() => {
-    // update activeHour based on scroll position
-    // simplified: use scrollTop to estimate
-    scrollTicking = true
-    setTimeout(() => { scrollTicking = false }, 100)
-  })
+  if (isProgrammaticScroll.value) return
+  const st: number = e.detail?.scrollTop ?? 0
+  // 每个小时区块约 320px，反推当前小时
+  const estimatedHour = START_HOUR + Math.round(st / 320)
+  if (estimatedHour >= START_HOUR && estimatedHour <= END_HOUR) {
+    activeHour.value = estimatedHour
+  }
 }
 
 // 播放控制
@@ -528,7 +542,7 @@ function formatDateLabel(dateStr: string): string {
   width: 52px;
   background: #fff;
   border-right: 1px solid #eee;
-  flex-shrink: 0;
+  flex: none;
 }
 .timeline-item {
   height: 40px;
