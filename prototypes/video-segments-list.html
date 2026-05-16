@@ -1,0 +1,1323 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+        />
+        <title>24h 录制</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+                -webkit-tap-highlight-color: transparent;
+            }
+            html,
+            body {
+                height: 100%;
+                font-family:
+                    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                    "Helvetica Neue", Arial, sans-serif;
+                background: #f5f6fa;
+                color: #1a1a1a;
+                overflow: hidden;
+            }
+            .app {
+                max-width: 480px;
+                margin: 0 auto;
+                background: #fff;
+                height: 100vh;
+                display: flex;
+                flex-direction: column;
+                position: relative;
+            }
+
+            /* 隐藏滚动条 */
+            .hide-scrollbar::-webkit-scrollbar {
+                display: none;
+            }
+            .hide-scrollbar {
+                -ms-overflow-style: none;
+                scrollbar-width: none;
+            }
+
+            /* 顶栏 */
+            .top-bar {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                height: 48px;
+                padding: 0 16px;
+                position: relative;
+                border-bottom: 1px solid #eee;
+                background: #fff;
+                flex-shrink: 0;
+            }
+            .top-bar .back {
+                position: absolute;
+                left: 16px;
+                width: 24px;
+                height: 24px;
+                cursor: pointer;
+            }
+            .top-bar .title {
+                font-size: 16px;
+                font-weight: 600;
+            }
+
+            /* 播放器 */
+            .player {
+                height: 200px;
+                background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+                position: relative;
+                overflow: hidden;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+            }
+            .player .placeholder {
+                color: rgba(255, 255, 255, 0.4);
+                font-size: 14px;
+            }
+            .player .badge {
+                position: absolute;
+                top: 12px;
+                left: 12px;
+                background: rgba(0, 0, 0, 0.5);
+                color: #fff;
+                font-size: 12px;
+                padding: 4px 8px;
+                border-radius: 4px;
+            }
+            .player .play-btn {
+                width: 56px;
+                height: 56px;
+                border-radius: 50%;
+                background: rgba(255, 255, 255, 0.2);
+                backdrop-filter: blur(4px);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                transition: background 0.2s;
+            }
+            .player .play-btn:active {
+                background: rgba(255, 255, 255, 0.3);
+            }
+            .player .play-btn svg {
+                width: 24px;
+                height: 24px;
+                fill: #fff;
+            }
+            .player .time-tag {
+                position: absolute;
+                bottom: 12px;
+                right: 12px;
+                color: rgba(255, 255, 255, 0.8);
+                font-size: 12px;
+            }
+            .player .progress {
+                position: absolute;
+                bottom: 0;
+                left: 0;
+                height: 3px;
+                background: #2b7fff;
+                width: 0;
+                transition: width 0.1s linear;
+            }
+
+            /* 控制栏 */
+            .control-bar {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 10px 16px;
+                background: #fff;
+                border-bottom: 1px solid #eee;
+                flex-shrink: 0;
+                cursor: pointer;
+            }
+            .control-bar .venue-camera-display {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                font-size: 14px;
+                color: #333;
+                font-weight: 500;
+            }
+            .control-bar .arrow {
+                width: 14px;
+                height: 14px;
+                color: #999;
+            }
+
+            /* 主体区域 */
+            .main-body {
+                flex: 1;
+                display: flex;
+                overflow: hidden;
+            }
+
+            /* 左侧时间线 */
+            .timeline-sidebar {
+                width: 52px;
+                background: #fff;
+                border-right: 1px solid #eee;
+                flex-shrink: 0;
+                position: relative;
+                overflow-y: auto;
+            }
+            .timeline-item {
+                height: 40px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                position: relative;
+                font-size: 11px;
+                color: #999;
+                cursor: pointer;
+                transition: all 0.2s;
+            }
+            .timeline-item.active {
+                color: #2b7fff;
+                font-weight: 600;
+            }
+            .timeline-item.active::before {
+                content: "";
+                position: absolute;
+                left: 0;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 3px;
+                height: 20px;
+                background: #2b7fff;
+                border-radius: 0 2px 2px 0;
+            }
+
+            /* 右侧网格区 */
+            .grid-area {
+                flex: 1;
+                overflow-y: auto;
+                padding: 12px 12px 80px 12px;
+                background: #f5f6fa;
+            }
+
+            /* 小时区块 */
+            .hour-section {
+                margin-bottom: 16px;
+            }
+            .hour-section:last-child {
+                margin-bottom: 0;
+            }
+            .hour-label {
+                font-size: 13px;
+                font-weight: 600;
+                color: #666;
+                margin-bottom: 8px;
+                padding-left: 4px;
+            }
+
+            /* 卡片网格 */
+            .card-grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 8px;
+            }
+
+            /* 片段卡片 */
+            .segment-card {
+                background: #fff;
+                border-radius: 8px;
+                overflow: hidden;
+                cursor: pointer;
+                position: relative;
+                transition:
+                    transform 0.1s,
+                    box-shadow 0.2s;
+            }
+            .segment-card:active {
+                transform: scale(0.97);
+            }
+            .segment-card.selected {
+                box-shadow: 0 0 0 2px #2b7fff;
+            }
+
+            .card-cover {
+                aspect-ratio: 4 / 3;
+                background: linear-gradient(135deg, #2a2a4a 0%, #1e1e3a 100%);
+                position: relative;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .card-cover .play-icon {
+                width: 28px;
+                height: 28px;
+                opacity: 0.6;
+                fill: #fff;
+            }
+
+            /* 时间段标签 */
+            .card-time-bar {
+                position: absolute;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                background: rgba(0, 0, 0, 0.55);
+                color: #fff;
+                font-size: 10px;
+                padding: 3px 6px;
+                text-align: center;
+            }
+
+            /* 右上角 checkbox */
+            .card-checkbox {
+                position: absolute;
+                top: 6px;
+                right: 6px;
+                width: 22px;
+                height: 22px;
+                border-radius: 50%;
+                border: 2px solid rgba(255, 255, 255, 0.8);
+                background: rgba(0, 0, 0, 0.25);
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 2;
+                transition: all 0.2s;
+            }
+            .card-checkbox.checked {
+                background: #2b7fff;
+                border-color: #2b7fff;
+            }
+            .card-checkbox svg {
+                width: 12px;
+                height: 12px;
+                fill: #fff;
+                opacity: 0;
+                transition: opacity 0.2s;
+            }
+            .card-checkbox.checked svg {
+                opacity: 1;
+            }
+
+            /* 左下角在看标签 */
+            .card-watching {
+                position: absolute;
+                top: 6px;
+                left: 6px;
+                background: #2b7fff;
+                color: #fff;
+                font-size: 10px;
+                padding: 2px 6px;
+                border-radius: 4px;
+                display: flex;
+                align-items: center;
+                gap: 3px;
+                z-index: 2;
+                opacity: 0;
+                transform: scale(0.9);
+                transition: all 0.2s;
+            }
+            .card-watching.show {
+                opacity: 1;
+                transform: scale(1);
+            }
+            .card-watching .dot {
+                width: 5px;
+                height: 5px;
+                background: #fff;
+                border-radius: 50%;
+                animation: pulse 1.2s infinite;
+            }
+            @keyframes pulse {
+                0%,
+                100% {
+                    opacity: 1;
+                }
+                50% {
+                    opacity: 0.5;
+                }
+            }
+
+            /* 底部操作栏 */
+            .bottom-bar {
+                position: fixed;
+                bottom: 0;
+                left: 50%;
+                transform: translateX(-50%) translateY(100%);
+                width: 100%;
+                max-width: 480px;
+                background: #fff;
+                border-top: 1px solid #eee;
+                padding: 12px 16px 24px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                transition: transform 0.3s ease;
+                z-index: 50;
+            }
+            .bottom-bar.show {
+                transform: translateX(-50%) translateY(0);
+            }
+            .bottom-bar .summary {
+                font-size: 13px;
+                color: #333;
+            }
+            .bottom-bar .summary .price {
+                font-size: 18px;
+                font-weight: 700;
+                color: #ff6b6b;
+                margin-top: 4px;
+            }
+            .bottom-bar .actions {
+                display: flex;
+                gap: 10px;
+                align-items: center;
+            }
+            .bottom-bar .clear-btn {
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                border: 1px solid #ddd;
+                background: #fff;
+                color: #999;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                font-size: 16px;
+            }
+            .bottom-bar .pay-btn {
+                padding: 10px 24px;
+                border-radius: 20px;
+                background: #2b7fff;
+                color: #fff;
+                font-size: 14px;
+                font-weight: 600;
+                border: none;
+                cursor: pointer;
+            }
+
+            /* 订单弹窗 */
+            .modal-overlay {
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.5);
+                display: none;
+                align-items: flex-start;
+                justify-content: center;
+                z-index: 100;
+                padding-top: 60px;
+            }
+            .modal-overlay.show {
+                display: flex;
+            }
+            .modal {
+                background: #fff;
+                border-radius: 12px;
+                width: calc(100% - 32px);
+                max-width: 400px;
+                padding: 20px;
+                transform: translateY(-20px);
+                opacity: 0;
+                transition: all 0.3s ease;
+            }
+            .modal-overlay.show .modal {
+                transform: translateY(0);
+                opacity: 1;
+            }
+            .modal-title {
+                font-size: 16px;
+                font-weight: 600;
+                margin-bottom: 16px;
+                text-align: center;
+            }
+            .modal-row {
+                display: flex;
+                justify-content: space-between;
+                padding: 8px 0;
+                font-size: 14px;
+                color: #666;
+                border-bottom: 1px solid #f5f6fa;
+            }
+            .modal-row .value {
+                color: #333;
+                font-weight: 500;
+            }
+            .modal-row .status {
+                color: #ff9800;
+            }
+            .modal-actions {
+                display: flex;
+                gap: 12px;
+                margin-top: 20px;
+            }
+            .modal-actions button {
+                flex: 1;
+                padding: 12px;
+                border-radius: 8px;
+                font-size: 14px;
+                border: none;
+                cursor: pointer;
+            }
+            .modal-actions .btn-cancel {
+                background: #f5f6fa;
+                color: #666;
+            }
+            .modal-actions .btn-confirm {
+                background: #2b7fff;
+                color: #fff;
+                font-weight: 600;
+            }
+
+            /* toast */
+            .toast {
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%) scale(0.9);
+                background: rgba(0, 0, 0, 0.8);
+                color: #fff;
+                padding: 16px 24px;
+                border-radius: 8px;
+                font-size: 14px;
+                opacity: 0;
+                pointer-events: none;
+                transition: all 0.2s ease;
+                z-index: 200;
+            }
+            .toast.show {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+
+            /* 场地摄像头选择面板 */
+            .sheet-overlay {
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.5);
+                display: none;
+                z-index: 95;
+            }
+            .sheet-overlay.show {
+                display: block;
+            }
+            .sheet {
+                position: absolute;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                background: #fff;
+                border-radius: 12px 12px 0 0;
+                padding: 16px 16px 24px;
+                transform: translateY(100%);
+                transition: transform 0.3s ease;
+                max-width: 480px;
+                margin: 0 auto;
+            }
+            .sheet-overlay.show .sheet {
+                transform: translateY(0);
+            }
+            .sheet-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                margin-bottom: 16px;
+            }
+            .sheet-title {
+                font-size: 16px;
+                font-weight: 600;
+            }
+            .sheet-close {
+                font-size: 20px;
+                color: #999;
+                cursor: pointer;
+                width: 32px;
+                text-align: center;
+            }
+            .sheet-body {
+                max-height: 50vh;
+                overflow-y: auto;
+            }
+            .sheet-section {
+                margin-bottom: 16px;
+            }
+            .sheet-section:last-child {
+                margin-bottom: 0;
+            }
+            .section-title {
+                font-size: 13px;
+                color: #999;
+                margin-bottom: 10px;
+            }
+            .date-scroll {
+                display: flex;
+                gap: 8px;
+                overflow-x: auto;
+                padding-bottom: 4px;
+            }
+            .date-pill {
+                flex-shrink: 0;
+                padding: 8px 14px;
+                border-radius: 16px;
+                background: #f5f6fa;
+                color: #333;
+                font-size: 13px;
+                cursor: pointer;
+                border: 1px solid transparent;
+                white-space: nowrap;
+                text-align: center;
+            }
+            .date-pill.selected {
+                background: #2b7fff;
+                color: #fff;
+            }
+            .option-group {
+                display: flex;
+                gap: 10px;
+                flex-wrap: wrap;
+            }
+            .option-btn {
+                padding: 8px 20px;
+                border-radius: 16px;
+                background: #f5f6fa;
+                color: #333;
+                font-size: 13px;
+                cursor: pointer;
+                border: 1px solid transparent;
+                transition: all 0.2s;
+            }
+            .option-btn.selected {
+                background: #2b7fff;
+                color: #fff;
+            }
+            .sheet-footer {
+                margin-top: 16px;
+                padding-top: 12px;
+                border-top: 1px solid #eee;
+            }
+            .sheet-confirm {
+                width: 100%;
+                padding: 12px;
+                border-radius: 8px;
+                background: #2b7fff;
+                color: #fff;
+                font-size: 15px;
+                font-weight: 600;
+                border: none;
+                cursor: pointer;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="app">
+            <header class="top-bar">
+                <svg
+                    class="back"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                >
+                    <path d="M15 18l-6-6 6-6" />
+                </svg>
+                <div class="title" id="pageTitle">同乐体育公园羽毛球馆</div>
+            </header>
+
+            <!-- 播放器 -->
+            <div class="player" id="player">
+                <div class="placeholder" id="playerPlaceholder">
+                    点击片段封面播放
+                </div>
+                <div class="badge" id="playerBadge" style="display: none"></div>
+                <div
+                    class="play-btn"
+                    id="playBtn"
+                    style="display: none"
+                    onclick="togglePlay()"
+                >
+                    <svg id="playIcon" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z" />
+                    </svg>
+                    <svg
+                        id="pauseIcon"
+                        viewBox="0 0 24 24"
+                        style="display: none"
+                    >
+                        <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                    </svg>
+                </div>
+                <div
+                    class="time-tag"
+                    id="playerTimeTag"
+                    style="display: none"
+                ></div>
+                <div class="progress" id="playerProgress"></div>
+            </div>
+
+            <!-- 控制栏 -->
+            <div class="control-bar" onclick="openVenueCameraSheet()">
+                <div class="venue-camera-display">
+                    <span id="venueCameraLabel">场地 A-主视角</span>
+                    <svg
+                        class="arrow"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                    >
+                        <path d="M6 9l6 6 6-6" />
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 主体区域：时间线 + 网格 -->
+            <div class="main-body">
+                <div class="timeline-sidebar" id="timelineSidebar"></div>
+                <div class="grid-area hide-scrollbar" id="gridArea"></div>
+            </div>
+        </div>
+
+        <!-- 底部操作栏 -->
+        <div class="bottom-bar" id="bottomBar">
+            <div class="summary">
+                <div>
+                    已选 <span id="selectedCount">0</span> 个片段 · 总时长
+                    <span id="selectedDuration">0</span> 分钟
+                </div>
+                <div class="price">¥<span id="totalPrice">0.00</span></div>
+            </div>
+            <div class="actions">
+                <button class="clear-btn" onclick="clearSelection()">✕</button>
+                <button class="pay-btn" onclick="openOrderModal()">
+                    去支付
+                </button>
+            </div>
+        </div>
+
+        <!-- 订单确认弹窗 -->
+        <div
+            class="modal-overlay"
+            id="orderModal"
+            onclick="if (event.target === this) closeOrderModal();"
+        >
+            <div class="modal">
+                <div class="modal-title">订单确认</div>
+                <div class="modal-row">
+                    <span>订单号</span
+                    ><span class="value" id="orderId">--</span>
+                </div>
+                <div class="modal-row">
+                    <span>片段数量</span
+                    ><span class="value" id="orderCount">--</span>
+                </div>
+                <div class="modal-row">
+                    <span>金额</span
+                    ><span class="value" id="orderAmount">--</span>
+                </div>
+                <div class="modal-row">
+                    <span>状态</span
+                    ><span class="status" id="orderStatus">待支付</span>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn-cancel" onclick="closeOrderModal()">
+                        取消
+                    </button>
+                    <button
+                        class="btn-confirm"
+                        id="payActionBtn"
+                        onclick="handlePayAction()"
+                    >
+                        模拟支付
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 场地摄像头选择面板 -->
+        <div
+            class="sheet-overlay"
+            id="venueCameraSheet"
+            onclick="if (event.target === this) closeVenueCameraSheet();"
+        >
+            <div class="sheet">
+                <div class="sheet-header">
+                    <div class="sheet-title">选择录制来源</div>
+                    <div class="sheet-close" onclick="closeVenueCameraSheet()">
+                        ✕
+                    </div>
+                </div>
+                <div class="sheet-body">
+                    <div class="sheet-section">
+                        <div class="section-title">日期</div>
+                        <div
+                            class="date-scroll hide-scrollbar"
+                            id="sheetDateList"
+                        ></div>
+                    </div>
+                    <div class="sheet-section">
+                        <div class="section-title">场地</div>
+                        <div class="option-group" id="sheetCourtList"></div>
+                    </div>
+                    <div class="sheet-section">
+                        <div class="section-title">摄像头</div>
+                        <div class="option-group" id="sheetCameraList"></div>
+                    </div>
+                </div>
+                <div class="sheet-footer">
+                    <button class="sheet-confirm" onclick="confirmVenueCamera()">
+                        确定
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="toast" id="toast"></div>
+
+        <script>
+            const SEGMENT_MINUTES = 5;
+            const PLAY_DURATION = 3000;
+            const PRICE_PER_SEGMENT = 9.9;
+            const VENUE_NAME = "同乐体育公园羽毛球馆";
+            const START_HOUR = 8;
+            const END_HOUR = 18;
+
+            const courts = ["场地 A", "场地 B"];
+            const cameras = [
+                { id: "cam1", name: "主视角" },
+                { id: "cam2", name: "辅视角" },
+            ];
+
+            function formatLocalDate(d) {
+                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+            }
+
+            function getDates() {
+                const dates = [];
+                for (let i = 0; i <= 6; i++) {
+                    const d = new Date();
+                    d.setDate(d.getDate() - i);
+                    dates.push(formatLocalDate(d));
+                }
+                return dates;
+            }
+            const dates = getDates();
+
+            let state = {
+                court: courts[0],
+                date: dates[0],
+                camera: "主视角",
+                previewSegment: null,
+                selected: new Set(),
+                isPlaying: false,
+                playTimer: null,
+                orderState: "idle",
+            };
+
+            let allSegments = [];
+
+            // 生成 mock 片段数据：每小时每个摄像头 12 个片段（录满）
+            function generateSegments() {
+                const segs = [];
+                let id = 1;
+                for (let h = START_HOUR; h < END_HOUR; h++) {
+                    for (let m = 0; m < 60; m += SEGMENT_MINUTES) {
+                        cameras.forEach((cam) => {
+                            const startMin = h * 60 + m;
+                            const endMin = startMin + SEGMENT_MINUTES;
+                            const startTime = formatHM(startMin);
+                            const endTime = formatHM(endMin);
+                            segs.push({
+                                id: id++,
+                                cameraId: cam.id,
+                                cameraName: cam.name,
+                                hour: h,
+                                timeRange: `${startTime}–${endTime}`,
+                                startMin: startMin,
+                                endMin: endMin,
+                            });
+                        });
+                    }
+                }
+                return segs;
+            }
+
+            function formatHM(totalMinutes) {
+                const h = Math.floor(totalMinutes / 60);
+                const m = totalMinutes % 60;
+                return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+            }
+
+            // 按小时分组
+            function groupByHour(segments) {
+                const groups = {};
+                segments.forEach((seg) => {
+                    if (!groups[seg.hour]) groups[seg.hour] = [];
+                    groups[seg.hour].push(seg);
+                });
+                return groups;
+            }
+
+            // 渲染时间线
+            function renderTimeline() {
+                const sidebar = document.getElementById("timelineSidebar");
+                let html = "";
+                for (let h = START_HOUR; h <= END_HOUR; h++) {
+                    html += `<div class="timeline-item ${h === START_HOUR ? "active" : ""}" data-hour="${h}" onclick="scrollToHour(${h})">${String(h).padStart(2, "0")}:00</div>`;
+                }
+                sidebar.innerHTML = html;
+            }
+
+            // 渲染网格
+            function renderGrid() {
+                const gridArea = document.getElementById("gridArea");
+                const groups = groupByHour(allSegments);
+                let html = "";
+
+                for (let h = START_HOUR; h < END_HOUR; h++) {
+                    let segs = groups[h] || [];
+                    const cam = cameras.find((c) => c.name === state.camera);
+                    if (cam) segs = segs.filter((s) => s.cameraId === cam.id);
+                    if (segs.length === 0) continue;
+
+                    html += `<div class="hour-section" data-hour="${h}" id="hour-${h}">`;
+                    html += `<div class="hour-label">${String(h).padStart(2, "0")}:00</div>`;
+                    html += `<div class="card-grid">`;
+
+                    segs.forEach((seg) => {
+                        const isSelected = state.selected.has(seg.id);
+                        const isPreview =
+                            state.previewSegment &&
+                            state.previewSegment.id === seg.id;
+                        html += `
+        <div class="segment-card ${isSelected ? "selected" : ""}" id="card-${seg.id}" onclick="handleCardClick(${seg.id})">
+          <div class="card-cover">
+            <svg class="play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <div class="card-time-bar">${seg.timeRange}</div>
+            <div class="card-watching ${isPreview ? "show" : ""}" id="watch-${seg.id}">
+              <span class="dot"></span><span>在看</span>
+            </div>
+            <div class="card-checkbox ${isSelected ? "checked" : ""}" onclick="handleCheckboxClick(event, ${seg.id})">
+              <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+            </div>
+          </div>
+
+        </div>
+      `;
+                    });
+
+                    html += "</div></div>";
+                }
+
+                gridArea.innerHTML = html;
+                setupScrollHighlight();
+            }
+
+            // scroll 事件驱动时间线高亮
+            function setupScrollHighlight() {
+                const gridArea = document.getElementById("gridArea");
+
+                function updateHighlight() {
+                    const sections = gridArea.querySelectorAll(".hour-section");
+                    const gridTop = gridArea.getBoundingClientRect().top;
+
+                    let bestHour = START_HOUR;
+                    let bestDist = Infinity;
+
+                    sections.forEach((sec) => {
+                        const dist = Math.abs(
+                            sec.getBoundingClientRect().top - gridTop,
+                        );
+                        if (dist < bestDist) {
+                            bestDist = dist;
+                            bestHour = parseInt(sec.dataset.hour);
+                        }
+                    });
+
+                    document
+                        .querySelectorAll(".timeline-item")
+                        .forEach((item) => {
+                            item.classList.toggle(
+                                "active",
+                                parseInt(item.dataset.hour) === bestHour,
+                            );
+                        });
+                }
+
+                let ticking = false;
+                gridArea.addEventListener("scroll", () => {
+                    if (!ticking) {
+                        window.requestAnimationFrame(() => {
+                            updateHighlight();
+                            ticking = false;
+                        });
+                        ticking = true;
+                    }
+                });
+
+                // 立即执行一次
+                updateHighlight();
+            }
+
+            // 点击时间线跳转到对应小时
+            function scrollToHour(hour) {
+                clearPreview();
+                const el = document.getElementById(`hour-${hour}`);
+                const gridArea = document.getElementById("gridArea");
+                if (el && gridArea) {
+                    const targetTop =
+                        el.getBoundingClientRect().top -
+                        gridArea.getBoundingClientRect().top +
+                        gridArea.scrollTop;
+                    gridArea.scrollTo({ top: targetTop, behavior: "smooth" });
+                }
+            }
+
+            // 点击卡片封面
+            function handleCardClick(segId) {
+                const seg = allSegments.find((s) => s.id === segId);
+                if (!seg) return;
+
+                document
+                    .querySelectorAll(".card-watching")
+                    .forEach((el) => el.classList.remove("show"));
+                const watchingEl = document.getElementById(`watch-${segId}`);
+                if (watchingEl) watchingEl.classList.add("show");
+
+                state.previewSegment = seg;
+
+                const cam = cameras.find((c) => c.id === seg.cameraId);
+                document.getElementById("playerPlaceholder").style.display =
+                    "none";
+                document.getElementById("playerBadge").style.display = "block";
+                document.getElementById("playerBadge").textContent =
+                    `${state.court} · ${cam.name}`;
+                document.getElementById("playBtn").style.display = "flex";
+                document.getElementById("playerTimeTag").style.display =
+                    "block";
+                document.getElementById("playerTimeTag").textContent =
+                    `${seg.timeRange} · 5:00`;
+
+                startPlay();
+                updateControlBar();
+            }
+
+            // 点击 checkbox
+            function handleCheckboxClick(e, segId) {
+                e.stopPropagation();
+                toggleSegmentSelection(segId);
+            }
+
+            // 长按选中
+            let longPressTimer = null;
+            let longPressTriggered = false;
+
+            document
+                .getElementById("gridArea")
+                .addEventListener("touchstart", (e) => {
+                    const card = e.target.closest(".segment-card");
+                    if (!card) return;
+                    const checkbox = e.target.closest(".card-checkbox");
+                    if (checkbox) return;
+
+                    longPressTriggered = false;
+                    longPressTimer = setTimeout(() => {
+                        longPressTriggered = true;
+                        if (navigator.vibrate) navigator.vibrate(50);
+                        const segId = parseInt(card.id.replace("card-", ""));
+                        toggleSegmentSelection(segId);
+                    }, 500);
+                });
+
+            document
+                .getElementById("gridArea")
+                .addEventListener("touchend", () => {
+                    if (longPressTimer) {
+                        clearTimeout(longPressTimer);
+                        longPressTimer = null;
+                    }
+                });
+
+            document
+                .getElementById("gridArea")
+                .addEventListener("touchmove", () => {
+                    if (longPressTimer) {
+                        clearTimeout(longPressTimer);
+                        longPressTimer = null;
+                    }
+                });
+
+            // 播放控制
+            function startPlay() {
+                state.isPlaying = true;
+                document.getElementById("playIcon").style.display = "none";
+                document.getElementById("pauseIcon").style.display = "block";
+                const progressEl = document.getElementById("playerProgress");
+                progressEl.style.transition = `width ${PLAY_DURATION}ms linear`;
+                requestAnimationFrame(() => {
+                    progressEl.style.width = "100%";
+                });
+                if (state.playTimer) clearTimeout(state.playTimer);
+                state.playTimer = setTimeout(() => {
+                    stopPlay();
+                }, PLAY_DURATION);
+            }
+
+            function stopPlay() {
+                state.isPlaying = false;
+                if (state.playTimer) {
+                    clearTimeout(state.playTimer);
+                    state.playTimer = null;
+                }
+                document.getElementById("playIcon").style.display = "block";
+                document.getElementById("pauseIcon").style.display = "none";
+                const progressEl = document.getElementById("playerProgress");
+                progressEl.style.transition = "none";
+                progressEl.style.width = "0";
+            }
+
+            function togglePlay() {
+                if (!state.previewSegment) return;
+                if (state.isPlaying) stopPlay();
+                else startPlay();
+            }
+
+            function clearPreview() {
+                if (state.previewSegment) {
+                    const el = document.getElementById(
+                        `watch-${state.previewSegment.id}`,
+                    );
+                    if (el) el.classList.remove("show");
+                }
+                state.previewSegment = null;
+                stopPlay();
+                document.getElementById("playerPlaceholder").style.display =
+                    "block";
+                document.getElementById("playerBadge").style.display = "none";
+                document.getElementById("playBtn").style.display = "none";
+                document.getElementById("playerTimeTag").style.display = "none";
+                document.getElementById("playerProgress").style.width = "0";
+                updateControlBar();
+            }
+
+            // 选择
+            function toggleSegmentSelection(segId) {
+                const card = document.getElementById(`card-${segId}`);
+                const checkbox = card
+                    ? card.querySelector(".card-checkbox")
+                    : null;
+                if (state.selected.has(segId)) {
+                    state.selected.delete(segId);
+                    if (card) card.classList.remove("selected");
+                    if (checkbox) checkbox.classList.remove("checked");
+                } else {
+                    state.selected.add(segId);
+                    if (card) card.classList.add("selected");
+                    if (checkbox) checkbox.classList.add("checked");
+                }
+                updateBottomBar();
+                updateControlBar();
+            }
+
+            function clearSelection() {
+                state.selected.clear();
+                document
+                    .querySelectorAll(".segment-card")
+                    .forEach((c) => c.classList.remove("selected"));
+                document
+                    .querySelectorAll(".card-checkbox")
+                    .forEach((c) => c.classList.remove("checked"));
+                updateBottomBar();
+                updateControlBar();
+            }
+
+            // 底部栏
+            function updateBottomBar() {
+                const count = state.selected.size;
+                const minutes = count * SEGMENT_MINUTES;
+                const price = (count * PRICE_PER_SEGMENT).toFixed(2);
+                document.getElementById("selectedCount").textContent = count;
+                document.getElementById("selectedDuration").textContent =
+                    minutes;
+                document.getElementById("totalPrice").textContent = price;
+                document
+                    .getElementById("bottomBar")
+                    .classList.toggle("show", count > 0);
+            }
+
+            // 控制栏
+            function updateControlBar() {
+                const label = document.getElementById("venueCameraLabel");
+                if (label) label.textContent = `${state.court}-${state.camera}`;
+            }
+
+            // 支付流程
+            function openOrderModal() {
+                const count = state.selected.size;
+                if (count === 0) return;
+                const amount = (count * PRICE_PER_SEGMENT).toFixed(2);
+                const orderId = "ORD" + Date.now().toString().slice(-8);
+                document.getElementById("orderId").textContent = orderId;
+                document.getElementById("orderCount").textContent =
+                    count + " 个";
+                document.getElementById("orderAmount").textContent =
+                    "¥" + amount;
+                document.getElementById("orderStatus").textContent = "待支付";
+                document.getElementById("orderStatus").style.color = "#ff9800";
+                document.getElementById("payActionBtn").textContent =
+                    "模拟支付";
+                document.getElementById("payActionBtn").style.display = "block";
+                state.orderState = "pending";
+                document.getElementById("orderModal").classList.add("show");
+            }
+
+            function closeOrderModal() {
+                document.getElementById("orderModal").classList.remove("show");
+            }
+
+            function handlePayAction() {
+                if (state.orderState === "pending") {
+                    state.orderState = "paid";
+                    document.getElementById("orderStatus").textContent =
+                        "已支付 — 转码中";
+                    document.getElementById("orderStatus").style.color =
+                        "#2b7fff";
+                    document.getElementById("payActionBtn").textContent =
+                        "处理中...";
+                    document.getElementById("payActionBtn").disabled = true;
+                    setTimeout(() => {
+                        state.orderState = "done";
+                        document.getElementById("orderStatus").textContent =
+                            "已完成 — 可下载";
+                        document.getElementById("orderStatus").style.color =
+                            "#00c853";
+                        document.getElementById("payActionBtn").textContent =
+                            "关闭";
+                        document.getElementById("payActionBtn").disabled =
+                            false;
+                    }, 2000);
+                } else if (state.orderState === "done") {
+                    closeOrderModal();
+                    showToast("支付完成，已加入下载队列");
+                }
+            }
+
+            function showToast(msg) {
+                const toast = document.getElementById("toast");
+                toast.textContent = msg;
+                toast.classList.add("show");
+                setTimeout(() => toast.classList.remove("show"), 2000);
+            }
+
+            function updatePageTitle() {
+                document.getElementById("pageTitle").textContent = VENUE_NAME;
+            }
+
+            let sheetDraft = {};
+
+            function openVenueCameraSheet() {
+                sheetDraft = {
+                    date: state.date,
+                    court: state.court,
+                    camera: state.camera,
+                };
+                renderSheetDates();
+                renderSheetCourts();
+                renderSheetCameras();
+                document.getElementById("venueCameraSheet").classList.add("show");
+            }
+
+            function closeVenueCameraSheet() {
+                document.getElementById("venueCameraSheet").classList.remove("show");
+            }
+
+            function formatDateLabel(dateStr) {
+                const now = new Date();
+                const todayStr = formatLocalDate(now);
+                const yest = new Date();
+                yest.setDate(yest.getDate() - 1);
+                const yestStr = formatLocalDate(yest);
+                if (dateStr === todayStr) return "今天";
+                if (dateStr === yestStr) return "昨天";
+                const [y, m, day] = dateStr.split("-").map(Number);
+                const d = new Date(y, m - 1, day);
+                const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
+                const md = `${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                return `${md} 周${weekdays[d.getDay()]}`;
+            }
+
+            function renderSheetDates() {
+                const container = document.getElementById("sheetDateList");
+                if (!container) return;
+                container.innerHTML = dates
+                    .map((d) => {
+                        const isSel = d === sheetDraft.date;
+                        const label = formatDateLabel(d);
+                        return `<div class="date-pill ${isSel ? "selected" : ""}" onclick="selectSheetDate('${d}')">${label}</div>`;
+                    })
+                    .join("");
+            }
+
+            function renderSheetCourts() {
+                const container = document.getElementById("sheetCourtList");
+                if (!container) return;
+                container.innerHTML = courts
+                    .map((c) => {
+                        const isSel = c === sheetDraft.court;
+                        return `<div class="option-btn ${isSel ? "selected" : ""}" onclick="selectSheetCourt('${c}')">${c}</div>`;
+                    })
+                    .join("");
+            }
+
+            function renderSheetCameras() {
+                const container = document.getElementById("sheetCameraList");
+                if (!container) return;
+                container.innerHTML = cameras
+                    .map((cam) => {
+                        const isSel = cam.name === sheetDraft.camera;
+                        return `<div class="option-btn ${isSel ? "selected" : ""}" onclick="selectSheetCamera('${cam.name}')">${cam.name}</div>`;
+                    })
+                    .join("");
+            }
+
+            function selectSheetDate(date) {
+                sheetDraft.date = date;
+                renderSheetDates();
+            }
+
+            function selectSheetCourt(court) {
+                sheetDraft.court = court;
+                renderSheetCourts();
+            }
+
+            function selectSheetCamera(cameraName) {
+                sheetDraft.camera = cameraName;
+                renderSheetCameras();
+            }
+
+            function confirmVenueCamera() {
+                state.date = sheetDraft.date;
+                state.court = sheetDraft.court;
+                state.camera = sheetDraft.camera;
+                updateControlBar();
+                clearPreview();
+                clearSelection();
+                renderGrid();
+                closeVenueCameraSheet();
+            }
+
+            // 初始化
+            allSegments = generateSegments();
+            renderTimeline();
+            renderGrid();
+            updatePageTitle();
+            updateControlBar();
+            updateBottomBar();
+        </script>
+    </body>
+</html>

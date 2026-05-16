@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>我的下载订单</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #f5f6fa; color: #1a1a1a; }
+  body { overflow-x: hidden; }
+  .app { max-width: 480px; margin: 0 auto; background: #f5f6fa; min-height: 100vh; position: relative; }
+  .hide-scrollbar::-webkit-scrollbar { display: none; }
+  .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  /* 顶栏 */
+  .top-bar { display: flex; align-items: center; justify-content: center; height: 48px; padding: 0 16px; position: relative; border-bottom: 1px solid #eee; background: #fff; }
+  .top-bar .back { position: absolute; left: 16px; width: 24px; height: 24px; cursor: pointer; }
+  .top-bar .title { font-size: 16px; font-weight: 600; }
+
+  /* 状态筛选 */
+  .filter-chips { display: flex; gap: 8px; padding: 12px 16px; background: #fff; overflow-x: auto; white-space: nowrap; border-bottom: 1px solid #eee; }
+  .chip { flex-shrink: 0; padding: 6px 14px; border-radius: 16px; font-size: 13px; background: #f5f6fa; color: #666; cursor: pointer; transition: all .2s; border: 1px solid transparent; }
+  .chip.active { background: #2b7fff; color: #fff; }
+
+  /* 订单列表 */
+  .order-list { padding: 12px 16px; min-height: 200px; }
+  .order-card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 12px; cursor: pointer; transition: transform .1s; }
+  .order-card:active { transform: scale(0.98); }
+  .order-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .order-no { font-size: 14px; color: #333; font-weight: 500; }
+  .status-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500; }
+  .status-1 { background: #fff7e6; color: #d46b08; }
+  .status-2 { background: #e8f0ff; color: #2b7fff; }
+  .status-3 { background: #f5f5f5; color: #999; }
+  .status-4 { background: #fff1f0; color: #ff4d4f; }
+  .order-card-body { display: flex; justify-content: space-between; align-items: flex-end; }
+  .order-info { font-size: 13px; color: #666; line-height: 1.8; }
+  .order-amount { font-size: 20px; font-weight: 700; color: #1a1a1a; }
+
+  /* 空状态 */
+  .empty-state { display: none; flex-direction: column; align-items: center; justify-content: center; padding: 80px 16px; text-align: center; }
+  .empty-state.show { display: flex; }
+  .empty-icon { width: 80px; height: 80px; background: #eee; border-radius: 50%; margin-bottom: 16px; display: flex; align-items: center; justify-content: center; font-size: 32px; }
+  .empty-title { font-size: 15px; color: #666; margin-bottom: 8px; }
+  .empty-sub { font-size: 13px; color: #999; }
+
+  /* 加载更多 */
+  .load-more { text-align: center; padding: 16px; font-size: 12px; color: #999; }
+
+  /* Toast */
+  .toast { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.9); background: rgba(0,0,0,0.8); color: #fff; padding: 16px 24px; border-radius: 8px; font-size: 14px; opacity: 0; pointer-events: none; transition: all .2s ease; z-index: 200; }
+  .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  /* 下拉刷新提示 */
+  .pull-refresh { text-align: center; padding: 12px; font-size: 12px; color: #999; height: 0; overflow: hidden; transition: height .2s; background: #fff; }
+  .pull-refresh.show { height: 40px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top-bar">
+    <svg class="back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+    <div class="title">我的下载订单</div>
+  </header>
+
+  <div class="pull-refresh" id="pullRefresh">↓ 松开刷新</div>
+
+  <div class="filter-chips hide-scrollbar" id="filterChips">
+    <div class="chip active" data-status="" onclick="selectFilter(this)">全部</div>
+    <div class="chip" data-status="1" onclick="selectFilter(this)">待支付</div>
+    <div class="chip" data-status="2" onclick="selectFilter(this)">已支付</div>
+    <div class="chip" data-status="3" onclick="selectFilter(this)">已关闭</div>
+    <div class="chip" data-status="4" onclick="selectFilter(this)">已退款</div>
+  </div>
+
+  <div class="order-list" id="orderList"></div>
+
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon">📄</div>
+    <div class="empty-title">暂无订单</div>
+    <div class="empty-sub">去浏览片段并选择下载</div>
+  </div>
+
+  <div class="load-more" id="loadMore"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const STATUS_MAP = {
+  1: { label: '待支付', cls: 'status-1' },
+  2: { label: '已支付', cls: 'status-2' },
+  3: { label: '已关闭', cls: 'status-3' },
+  4: { label: '已退款', cls: 'status-4' }
+};
+
+const mockOrders = [
+  {
+    id: 1, orderNo: 'ORD24051601', status: 1, segmentCount: 3, totalAmount: 29.70,
+    createTime: new Date(Date.now() - 5 * 60 * 1000).toISOString(), // 5分钟前
+    payTime: null, closeTime: null, refundTime: null,
+    segments: [
+      { id: 101, cameraName: '主视角', courtName: '场地 A', timeRange: '10:00–10:05', price: 9.90, transcodeStatus: 0 },
+      { id: 102, cameraName: '主视角', courtName: '场地 A', timeRange: '10:05–10:10', price: 9.90, transcodeStatus: 0 },
+      { id: 103, cameraName: '辅视角', courtName: '场地 A', timeRange: '10:00–10:05', price: 9.90, transcodeStatus: 0 }
+    ]
+  },
+  {
+    id: 2, orderNo: 'ORD24051502', status: 2, segmentCount: 2, totalAmount: 19.80,
+    createTime: '2024-05-15T09:30:00', payTime: '2024-05-15T09:31:15',
+    closeTime: null, refundTime: null,
+    segments: [
+      { id: 201, cameraName: '主视角', courtName: '场地 B', timeRange: '14:00–14:05', price: 9.90, transcodeStatus: 2 },
+      { id: 202, cameraName: '主视角', courtName: '场地 B', timeRange: '14:05–14:10', price: 9.90, transcodeStatus: 1 }
+    ]
+  },
+  {
+    id: 3, orderNo: 'ORD24051403', status: 2, segmentCount: 1, totalAmount: 9.90,
+    createTime: '2024-05-14T16:00:00', payTime: '2024-05-14T16:01:00',
+    closeTime: null, refundTime: null,
+    segments: [
+      { id: 301, cameraName: '辅视角', courtName: '场地 A', timeRange: '08:00–08:05', price: 9.90, transcodeStatus: 2 }
+    ]
+  },
+  {
+    id: 4, orderNo: 'ORD24051304', status: 3, segmentCount: 5, totalAmount: 49.50,
+    createTime: '2024-05-13T10:00:00', payTime: null,
+    closeTime: '2024-05-13T10:20:00', refundTime: null,
+    segments: []
+  },
+  {
+    id: 5, orderNo: 'ORD24051205', status: 4, segmentCount: 2, totalAmount: 19.80,
+    createTime: '2024-05-12T11:00:00', payTime: '2024-05-12T11:02:00',
+    closeTime: null, refundTime: '2024-05-12T14:30:00',
+    segments: [
+      { id: 501, cameraName: '主视角', courtName: '场地 C', timeRange: '12:00–12:05', price: 9.90, transcodeStatus: 3 },
+      { id: 502, cameraName: '主视角', courtName: '场地 C', timeRange: '12:05–12:10', price: 9.90, transcodeStatus: 3 }
+    ]
+  },
+  {
+    id: 6, orderNo: 'ORD24051106', status: 2, segmentCount: 4, totalAmount: 39.60,
+    createTime: '2024-05-11T15:20:00', payTime: '2024-05-11T15:22:00',
+    closeTime: null, refundTime: null,
+    segments: [
+      { id: 601, cameraName: '主视角', courtName: '场地 A', timeRange: '09:00–09:05', price: 9.90, transcodeStatus: 2 },
+      { id: 602, cameraName: '主视角', courtName: '场地 A', timeRange: '09:05–09:10', price: 9.90, transcodeStatus: 2 },
+      { id: 603, cameraName: '辅视角', courtName: '场地 A', timeRange: '09:00–09:05', price: 9.90, transcodeStatus: 2 },
+      { id: 604, cameraName: '辅视角', courtName: '场地 A', timeRange: '09:05–09:10', price: 9.90, transcodeStatus: 2 }
+    ]
+  }
+];
+
+let currentFilter = '';
+let page = 1;
+const pageSize = 10;
+let isLoading = false;
+let allOrders = [...mockOrders];
+
+function formatDateTime(isoStr) {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  const M = String(d.getMonth() + 1).padStart(2, '0');
+  const D = String(d.getDate()).padStart(2, '0');
+  const h = String(d.getHours()).padStart(2, '0');
+  const m = String(d.getMinutes()).padStart(2, '0');
+  return `${M}-${D} ${h}:${m}`;
+}
+
+function getFilteredOrders() {
+  if (!currentFilter) return allOrders;
+  return allOrders.filter(o => String(o.status) === currentFilter);
+}
+
+function renderOrders() {
+  const list = document.getElementById('orderList');
+  const empty = document.getElementById('emptyState');
+  const loadMore = document.getElementById('loadMore');
+  const filtered = getFilteredOrders();
+
+  if (filtered.length === 0) {
+    list.innerHTML = '';
+    empty.classList.add('show');
+    loadMore.textContent = '';
+    return;
+  }
+
+  empty.classList.remove('show');
+  const display = filtered.slice(0, page * pageSize);
+
+  list.innerHTML = display.map(order => {
+    const st = STATUS_MAP[order.status];
+    return `
+      <div class="order-card" onclick="goDetail(${order.id})">
+        <div class="order-card-header">
+          <span class="order-no">${order.orderNo}</span>
+          <span class="status-badge ${st.cls}">${st.label}</span>
+        </div>
+        <div class="order-card-body">
+          <div class="order-info">
+            <div>${order.segmentCount} 个片段 × 5 分钟</div>
+            <div>${formatDateTime(order.createTime)}</div>
+          </div>
+          <div class="order-amount">¥${order.totalAmount.toFixed(2)}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (display.length < filtered.length) {
+    loadMore.textContent = '上拉加载更多';
+  } else {
+    loadMore.textContent = '已经到底了';
+  }
+}
+
+function selectFilter(el) {
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  currentFilter = el.dataset.status;
+  page = 1;
+  renderOrders();
+}
+
+function goDetail(id) {
+  const order = allOrders.find(o => o.id === id);
+  localStorage.setItem('currentOrder', JSON.stringify(order));
+  window.location.href = 'download-order-detail.html?id=' + id;
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// 下拉刷新（触摸模拟）
+let touchStartY = 0;
+let touchEndY = 0;
+const pullRefresh = document.getElementById('pullRefresh');
+
+document.addEventListener('touchstart', e => {
+  if (window.scrollY <= 0) {
+    touchStartY = e.touches[0].clientY;
+  }
+});
+
+document.addEventListener('touchmove', e => {
+  if (window.scrollY <= 0 && touchStartY > 0) {
+    touchEndY = e.touches[0].clientY;
+    const diff = touchEndY - touchStartY;
+    if (diff > 60) {
+      pullRefresh.classList.add('show');
+      pullRefresh.textContent = '↑ 松开刷新';
+    }
+  }
+});
+
+document.addEventListener('touchend', () => {
+  if (pullRefresh.classList.contains('show')) {
+    pullRefresh.textContent = '刷新中...';
+    setTimeout(() => {
+      pullRefresh.classList.remove('show');
+      page = 1;
+      renderOrders();
+      showToast('已刷新');
+    }, 800);
+  }
+  touchStartY = 0;
+});
+
+// 上拉加载
+window.addEventListener('scroll', () => {
+  if (isLoading) return;
+  const scrollTop = window.scrollY || document.documentElement.scrollTop;
+  const scrollHeight = document.documentElement.scrollHeight;
+  const clientHeight = document.documentElement.clientHeight;
+  if (scrollTop + clientHeight >= scrollHeight - 20) {
+    const filtered = getFilteredOrders();
+    if (page * pageSize < filtered.length) {
+      isLoading = true;
+      document.getElementById('loadMore').textContent = '加载中...';
+      setTimeout(() => {
+        page++;
+        renderOrders();
+        isLoading = false;
+      }, 500);
+    }
+  }
+});
+
+// 初始化
+renderOrders();
+</script>
+</body>
+</html>

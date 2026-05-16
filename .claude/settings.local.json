@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(xxd \"C:/Users/GoalV/kimi-work/plus-uniapp/src/pages/venue/venue-list.vue\")"
+    ]
+  }
+}

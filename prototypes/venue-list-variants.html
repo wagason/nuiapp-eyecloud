@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>场馆列表 — UI 变体原型</title>
+<style>
+/* ========== RESET & BASE ========== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f1f5; color: #1a1a1a; -webkit-tap-highlight-color: transparent; }
+body { overflow: hidden; }
+
+#app { max-width: 480px; margin: 0 auto; height: 100vh; background: #f5f6fa; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ========== SWITCHER ========== */
+#switcher {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9999;
+  display: flex; align-items: center; gap: 0;
+  background: #1a1a2e; color: #fff; border-radius: 24px;
+  padding: 0 4px; height: 40px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+  user-select: none;
+}
+#switcher button {
+  width: 32px; height: 32px; border-radius: 50%; border: none;
+  background: transparent; color: rgba(255,255,255,0.7);
+  font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s;
+}
+#switcher button:hover { background: rgba(255,255,255,0.15); color: #fff; }
+#switcher .label {
+  padding: 0 12px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  letter-spacing: 0.5px; color: rgba(255,255,255,0.9);
+}
+
+/* ========== SHARED ========== */
+.scroll-area { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.hide-scrollbar::-webkit-scrollbar { display: none; }
+.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+.badge {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 10px;
+  font-size: 11px; font-weight: 500;
+}
+.badge-blue { background: #e8f0ff; color: #2b7fff; }
+.badge-green { background: #e6f7e6; color: #389e0d; }
+.badge-orange { background: #fff7e6; color: #d46b08; }
+
+/* ========== VARIANT A: CARD LIST ========== */
+.va-header {
+  background: #fff; padding: 12px 16px; border-bottom: 1px solid #eee; flex-shrink: 0;
+}
+.va-search {
+  display: flex; align-items: center; gap: 8px;
+  background: #f5f6fa; border-radius: 10px; padding: 0 12px; height: 40px;
+}
+.va-search input {
+  flex: 1; border: none; background: transparent; font-size: 14px; outline: none; color: #333;
+}
+.va-search input::placeholder { color: #bbb; }
+
+.va-cats {
+  display: flex; gap: 8px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #eee;
+  overflow-x: auto; flex-shrink: 0;
+}
+.va-cat {
+  flex-shrink: 0; padding: 6px 14px; border-radius: 16px; font-size: 13px; cursor: pointer;
+  background: #f5f6fa; color: #666; transition: all .15s;
+}
+.va-cat.on { background: #2b7fff; color: #fff; }
+
+.va-list { padding: 12px 16px 80px; display: flex; flex-direction: column; gap: 12px; }
+.va-card {
+  background: #fff; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04); cursor: pointer; transition: transform .15s;
+}
+.va-card:active { transform: scale(0.98); }
+.va-card-img {
+  height: 160px; background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+  position: relative;
+}
+.va-card-img .tag {
+  position: absolute; top: 10px; left: 10px;
+  background: rgba(0,0,0,0.5); color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 4px;
+}
+.va-card-img .fav {
+  position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%;
+  background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center;
+  font-size: 16px; cursor: pointer;
+}
+.va-card-body { padding: 14px; }
+.va-card-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+.va-card-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #999; margin-bottom: 8px; }
+.va-card-meta .star { color: #ff9800; }
+.va-card-tags { display: flex; gap: 6px; margin-bottom: 10px; }
+.va-card-footer { display: flex; align-items: center; justify-content: space-between; }
+.va-card-price { font-size: 18px; font-weight: 700; color: #ff6b6b; }
+.va-card-price span { font-size: 12px; color: #999; font-weight: 400; }
+.va-card-btn {
+  padding: 6px 16px; border-radius: 16px; font-size: 13px; font-weight: 500;
+  background: #2b7fff; color: #fff; border: none; cursor: pointer;
+}
+
+/* ========== VARIANT B: COMPACT LIST ========== */
+.vb-top {
+  background: #fff; padding: 10px 16px; border-bottom: 1px solid #eee; flex-shrink: 0;
+}
+.vb-search-row {
+  display: flex; gap: 8px; align-items: center;
+}
+.vb-search {
+  flex: 1; display: flex; align-items: center; gap: 6px;
+  background: #f5f6fa; border-radius: 8px; padding: 0 10px; height: 36px;
+}
+.vb-search input { flex: 1; border: none; background: transparent; font-size: 13px; outline: none; }
+.vb-filter-btn {
+  padding: 0 12px; height: 36px; border-radius: 8px; border: 1px solid #e0e0e0;
+  background: #fff; font-size: 13px; color: #666; cursor: pointer; white-space: nowrap;
+}
+
+.vb-sub-filters {
+  display: flex; gap: 12px; padding: 8px 16px 4px; font-size: 13px; color: #666;
+  overflow-x: auto; border-bottom: 1px solid #eee; background: #fff; flex-shrink: 0;
+}
+.vb-sub-filters span { cursor: pointer; white-space: nowrap; padding-bottom: 4px; }
+.vb-sub-filters span.on { color: #2b7fff; font-weight: 600; border-bottom: 2px solid #2b7fff; }
+
+.vb-list { background: #fff; }
+.vb-item {
+  display: flex; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #f5f5f5;
+  cursor: pointer; transition: background .1s;
+}
+.vb-item:active { background: #fafafa; }
+.vb-thumb {
+  width: 80px; height: 80px; border-radius: 8px; flex-shrink: 0;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  position: relative;
+}
+.vb-thumb .dist {
+  position: absolute; bottom: 4px; left: 4px;
+  background: rgba(0,0,0,0.5); color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 3px;
+}
+.vb-info { flex: 1; min-width: 0; }
+.vb-info-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.vb-info-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #999; margin-bottom: 4px; }
+.vb-info-row .star { color: #ff9800; }
+.vb-info-tags { display: flex; gap: 4px; margin-bottom: 4px; }
+.vb-info-tag {
+  padding: 1px 6px; border-radius: 4px; font-size: 11px; background: #f5f6fa; color: #666;
+}
+.vb-info-price { font-size: 16px; font-weight: 700; color: #ff6b6b; }
+.vb-info-price span { font-size: 11px; color: #999; font-weight: 400; }
+
+/* ========== VARIANT C: GRID CARDS ========== */
+.vc-header {
+  background: #fff; padding: 12px 16px; border-bottom: 1px solid #eee; flex-shrink: 0;
+}
+.vc-search {
+  display: flex; align-items: center; gap: 8px;
+  background: #f5f6fa; border-radius: 10px; padding: 0 12px; height: 40px;
+}
+.vc-search input {
+  flex: 1; border: none; background: transparent; font-size: 14px; outline: none;
+}
+
+.vc-cats {
+  display: flex; gap: 8px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #eee;
+  overflow-x: auto; flex-shrink: 0;
+}
+.vc-cat {
+  flex-shrink: 0; padding: 6px 14px; border-radius: 16px; font-size: 13px; cursor: pointer;
+  background: #f5f6fa; color: #666;
+}
+.vc-cat.on { background: #1a1a2e; color: #fff; }
+
+.vc-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 16px 80px;
+}
+.vc-card {
+  background: #fff; border-radius: 12px; overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.04); cursor: pointer; transition: transform .15s;
+}
+.vc-card:active { transform: scale(0.97); }
+.vc-card-img {
+  height: 120px; position: relative;
+}
+.vc-card-img .fav {
+  position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center;
+  font-size: 14px; cursor: pointer;
+}
+.vc-card-body { padding: 10px; }
+.vc-card-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+.vc-card-meta { font-size: 11px; color: #999; margin-bottom: 6px; }
+.vc-card-price { font-size: 15px; font-weight: 700; color: #ff6b6b; }
+.vc-card-price span { font-size: 11px; color: #999; font-weight: 400; }
+
+/* Toast */
+#toast {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
+  background: rgba(0,0,0,0.8); color: #fff; padding: 14px 24px; border-radius: 8px;
+  font-size: 14px; opacity: 0; pointer-events: none; transition: all .2s ease; z-index: 200;
+}
+#toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="switcher">
+  <button onclick="prevVariant()" title="上一个">◂</button>
+  <span class="label" id="switcherLabel">A · 大卡片列表</span>
+  <button onclick="nextVariant()" title="下一个">▸</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// MOCK DATA
+// ============================================================
+const CATEGORIES = ['全部', '羽毛球', '篮球', '网球', '足球', '游泳', '健身'];
+
+const VENUES = [
+  { id: 1, name: '阳光运动馆', type: '羽毛球', rating: 4.8, reviews: 326, distance: '1.2km',
+    address: '朝阳区建国路88号', courts: 12, priceFrom: 45, priceTo: 120,
+    tags: ['24h录制', '空调', '停车免费'], color: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', fav: false },
+  { id: 2, name: '星空体育中心', type: '篮球', rating: 4.6, reviews: 198, distance: '2.5km',
+    address: '海淀区中关村大街1号', courts: 6, priceFrom: 60, priceTo: 150,
+    tags: ['木地板', '淋浴', '饮料机'], color: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)', fav: false },
+  { id: 3, name: '绿洲网球俱乐部', type: '网球', rating: 4.9, reviews: 512, distance: '3.8km',
+    address: '朝阳区朝阳公园南路', courts: 8, priceFrom: 80, priceTo: 200,
+    tags: ['室外', '夜景灯光', '教练'], color: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)', fav: true },
+  { id: 4, name: '极速足球场', type: '足球', rating: 4.4, reviews: 89, distance: '5.1km',
+    address: '丰台区南四环西路', courts: 3, priceFrom: 300, priceTo: 800,
+    tags: ['人工草', '11人制', '更衣室'], color: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)', fav: false },
+  { id: 5, name: '蓝鲸游泳馆', type: '游泳', rating: 4.7, reviews: 245, distance: '0.8km',
+    address: '东城区东直门外大街', courts: 5, priceFrom: 50, priceTo: 100,
+    tags: ['恒温', '桑拿', '儿童池'], color: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)', fav: false },
+  { id: 6, name: '钢铁侠健身房', type: '健身', rating: 4.5, reviews: 670, distance: '1.5km',
+    address: '朝阳区三里屯太古里北侧', courts: 1, priceFrom: 30, priceTo: 80,
+    tags: ['24小时', '私教', '团课'], color: 'linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)', fav: false },
+  { id: 7, name: '飞羽羽毛球馆', type: '羽毛球', rating: 4.3, reviews: 156, distance: '4.2km',
+    address: '昌平区回龙观西大街', courts: 10, priceFrom: 35, priceTo: 90,
+    tags: ['24h录制', '地胶', '储物柜'], color: 'linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)', fav: false },
+  { id: 8, name: '巅峰篮球公园', type: '篮球', rating: 4.7, reviews: 402, distance: '2.0km',
+    address: '海淀区五棵松体育馆东侧', courts: 8, priceFrom: 55, priceTo: 130,
+    tags: ['室内', '看台', '赛事直播'], color: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', fav: true },
+];
+
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  variant: 'A',
+  catIndex: 0,
+  search: '',
+  subFilter: '推荐', // 推荐 / 距离近 / 评分高
+  venues: VENUES.map(v => ({...v})),
+};
+
+const VARIANTS = [
+  { key: 'A', label: 'A · 大卡片列表' },
+  { key: 'B', label: 'B · 紧凑列表' },
+  { key: 'C', label: 'C · 网格卡片' },
+];
+
+const SUB_FILTERS = ['推荐', '距离近', '评分高'];
+
+// ============================================================
+// HELPERS
+// ============================================================
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  if (attrs) Object.entries(attrs).forEach(([k,v]) => {
+    if (k === 'className') el.className = v;
+    else if (k === 'onClick') el.addEventListener('click', v);
+    else if (k === 'style') Object.assign(el.style, v);
+    else el.setAttribute(k, v);
+  });
+  children.forEach(c => {
+    if (c == null) return;
+    if (typeof c === 'string' || typeof c === 'number') el.appendChild(document.createTextNode(c));
+    else if (c instanceof Node) el.appendChild(c);
+  });
+  return el;
+}
+function mount(id) {
+  const el = document.getElementById(id);
+  el.innerHTML = '';
+  return el;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+// ============================================================
+// ACTIONS
+// ============================================================
+function toggleVariant(d) {
+  const idx = VARIANTS.findIndex(v => v.key === state.variant);
+  let next = idx + d;
+  if (next < 0) next = VARIANTS.length - 1;
+  if (next >= VARIANTS.length) next = 0;
+  state.variant = VARIANTS[next].key;
+  const url = new URL(location.href);
+  url.searchParams.set('v', state.variant);
+  history.replaceState(null, '', url);
+  render();
+}
+function prevVariant() { toggleVariant(-1); }
+function nextVariant() { toggleVariant(1); }
+
+function setCat(i) { state.catIndex = i; render(); }
+function setSubFilter(f) { state.subFilter = f; render(); }
+function setSearch(v) { state.search = v; render(); }
+
+function toggleFav(id, e) {
+  if (e) e.stopPropagation();
+  const v = state.venues.find(x => x.id === id);
+  if (v) { v.fav = !v.fav; render(); showToast(v.fav ? '已收藏' : '已取消收藏'); }
+}
+
+function enterVenue(id) {
+  const v = state.venues.find(x => x.id === id);
+  showToast('进入 ' + (v ? v.name : '场馆') + ' →');
+}
+
+// ============================================================
+// FILTER LOGIC
+// ============================================================
+function filteredVenues() {
+  let list = state.venues;
+  const cat = CATEGORIES[state.catIndex];
+  if (cat !== '全部') list = list.filter(v => v.type === cat);
+  if (state.search.trim()) {
+    const s = state.search.trim().toLowerCase();
+    list = list.filter(v => v.name.toLowerCase().includes(s) || v.address.toLowerCase().includes(s));
+  }
+  // Sub-filter sorting
+  if (state.subFilter === '距离近') {
+    list = [...list].sort((a, b) => parseFloat(a.distance) - parseFloat(b.distance));
+  } else if (state.subFilter === '评分高') {
+    list = [...list].sort((a, b) => b.rating - a.rating);
+  }
+  return list;
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function render() {
+  document.getElementById('switcherLabel').textContent = VARIANTS.find(v => v.key === state.variant).label;
+  const app = mount('app');
+  if (state.variant === 'A') renderA(app);
+  else if (state.variant === 'B') renderB(app);
+  else if (state.variant === 'C') renderC(app);
+
+  console.log('[Venue List Variant ' + state.variant + ']', {
+    cat: CATEGORIES[state.catIndex],
+    filter: state.subFilter,
+    search: state.search,
+    results: filteredVenues().length,
+    favs: state.venues.filter(v => v.fav).length,
+  });
+}
+
+// ========== A: CARD LIST ==========
+function renderA(app) {
+  // Header search
+  const header = h('div', { className: 'va-header' });
+  const search = h('div', { className: 'va-search' });
+  search.appendChild(h('span', { style: { color: '#bbb', fontSize: '16px' } }, '🔍'));
+  const input = h('input', { type: 'text', placeholder: '搜索场馆名称或地址', value: state.search });
+  input.addEventListener('input', e => setSearch(e.target.value));
+  search.appendChild(input);
+  header.appendChild(search);
+  app.appendChild(header);
+
+  // Categories
+  const cats = h('div', { className: 'va-cats hide-scrollbar' });
+  CATEGORIES.forEach((c, i) => {
+    cats.appendChild(h('div', { className: 'va-cat' + (state.catIndex === i ? ' on' : ''), onClick: () => setCat(i) }, c));
+  });
+  app.appendChild(cats);
+
+  // List
+  const scroll = h('div', { className: 'scroll-area' });
+  const list = h('div', { className: 'va-list' });
+  const data = filteredVenues();
+
+  if (data.length === 0) {
+    list.appendChild(h('div', { style: { textAlign: 'center', color: '#ccc', padding: '40px' } }, '没有找到相关场馆'));
+  }
+
+  data.forEach(v => {
+    const card = h('div', { className: 'va-card', onClick: () => enterVenue(v.id) });
+    const img = h('div', { className: 'va-card-img', style: { background: v.color } });
+    img.appendChild(h('div', { className: 'tag' }, v.type));
+    img.appendChild(h('div', { className: 'fav', onClick: e => toggleFav(v.id, e) }, v.fav ? '❤️' : '🤍'));
+    card.appendChild(img);
+
+    const body = h('div', { className: 'va-card-body' });
+    body.appendChild(h('div', { className: 'va-card-title' }, v.name));
+
+    const meta = h('div', { className: 'va-card-meta' });
+    meta.appendChild(h('span', { className: 'star' }, '★ ' + v.rating));
+    meta.appendChild(h('span', {}, v.reviews + '条评价'));
+    meta.appendChild(h('span', {}, v.distance));
+    body.appendChild(meta);
+
+    const tags = h('div', { className: 'va-card-tags' });
+    v.tags.forEach(t => tags.appendChild(h('span', { className: 'badge badge-blue' }, t)));
+    body.appendChild(tags);
+
+    const footer = h('div', { className: 'va-card-footer' });
+    footer.appendChild(h('div', { style: { fontSize: '13px', color: '#666' } }, v.courts + ' 个场地'));
+    footer.appendChild(h('button', { className: 'va-card-btn' }, '查看'));
+    body.appendChild(footer);
+
+    card.appendChild(body);
+    list.appendChild(card);
+  });
+
+  scroll.appendChild(list);
+  app.appendChild(scroll);
+}
+
+// ========== B: COMPACT LIST ==========
+function renderB(app) {
+  // Top search
+  const top = h('div', { className: 'vb-top' });
+  const row = h('div', { className: 'vb-search-row' });
+  const search = h('div', { className: 'vb-search' });
+  search.appendChild(h('span', { style: { color: '#bbb', fontSize: '14px' } }, '🔍'));
+  const input = h('input', { type: 'text', placeholder: '搜索场馆', value: state.search });
+  input.addEventListener('input', e => setSearch(e.target.value));
+  search.appendChild(input);
+  row.appendChild(search);
+  row.appendChild(h('button', { className: 'vb-filter-btn' }, '筛选'));
+  top.appendChild(row);
+  app.appendChild(top);
+
+  // Sub filters
+  const sub = h('div', { className: 'vb-sub-filters hide-scrollbar' });
+  SUB_FILTERS.forEach(f => {
+    sub.appendChild(h('span', { className: state.subFilter === f ? 'on' : '', onClick: () => setSubFilter(f) }, f));
+  });
+  app.appendChild(sub);
+
+  // Category chips inline
+  const cats = h('div', { style: { display: 'flex', gap: '6px', padding: '8px 16px', background: '#fff', borderBottom: '1px solid #eee', overflowX: 'auto', flexShrink: 0 } });
+  CATEGORIES.forEach((c, i) => {
+    cats.appendChild(h('span', {
+      style: { padding: '3px 10px', borderRadius: '12px', fontSize: '12px', cursor: 'pointer', flexShrink: 0,
+        background: state.catIndex === i ? '#2b7fff' : '#f5f6fa', color: state.catIndex === i ? '#fff' : '#666' },
+      onClick: () => setCat(i)
+    }, c));
+  });
+  app.appendChild(cats);
+
+  // List
+  const scroll = h('div', { className: 'scroll-area' });
+  const list = h('div', { className: 'vb-list' });
+  const data = filteredVenues();
+
+  if (data.length === 0) {
+    list.appendChild(h('div', { style: { textAlign: 'center', color: '#ccc', padding: '40px' } }, '没有找到相关场馆'));
+  }
+
+  data.forEach(v => {
+    const item = h('div', { className: 'vb-item', onClick: () => enterVenue(v.id) });
+    const thumb = h('div', { className: 'vb-thumb', style: { background: v.color } });
+    thumb.appendChild(h('div', { className: 'dist' }, v.distance));
+    item.appendChild(thumb);
+
+    const info = h('div', { className: 'vb-info' });
+    info.appendChild(h('div', { className: 'vb-info-title' }, v.name));
+
+    const meta = h('div', { className: 'vb-info-row' });
+    meta.appendChild(h('span', { className: 'star' }, '★ ' + v.rating));
+    meta.appendChild(h('span', {}, v.reviews + '条'));
+    meta.appendChild(h('span', {}, v.type));
+    meta.appendChild(h('span', { style: { marginLeft: 'auto', fontSize: '16px', cursor: 'pointer' }, onClick: e => toggleFav(v.id, e) }, v.fav ? '❤️' : '🤍'));
+    info.appendChild(meta);
+
+    const tags = h('div', { className: 'vb-info-tags' });
+    v.tags.slice(0, 2).forEach(t => tags.appendChild(h('span', { className: 'vb-info-tag' }, t)));
+    info.appendChild(tags);
+
+    info.appendChild(h('div', { style: { fontSize: '13px', color: '#666' } }, v.courts + ' 个场地 · ' + v.distance));
+
+    item.appendChild(info);
+    list.appendChild(item);
+  });
+
+  scroll.appendChild(list);
+  app.appendChild(scroll);
+}
+
+// ========== C: GRID CARDS ==========
+function renderC(app) {
+  // Header search
+  const header = h('div', { className: 'vc-header' });
+  const search = h('div', { className: 'vc-search' });
+  search.appendChild(h('span', { style: { color: '#bbb', fontSize: '16px' } }, '🔍'));
+  const input = h('input', { type: 'text', placeholder: '搜索场馆', value: state.search });
+  input.addEventListener('input', e => setSearch(e.target.value));
+  search.appendChild(input);
+  header.appendChild(search);
+  app.appendChild(header);
+
+  // Categories
+  const cats = h('div', { className: 'vc-cats hide-scrollbar' });
+  CATEGORIES.forEach((c, i) => {
+    cats.appendChild(h('div', { className: 'vc-cat' + (state.catIndex === i ? ' on' : ''), onClick: () => setCat(i) }, c));
+  });
+  app.appendChild(cats);
+
+  // Grid
+  const scroll = h('div', { className: 'scroll-area' });
+  const grid = h('div', { className: 'vc-grid' });
+  const data = filteredVenues();
+
+  if (data.length === 0) {
+    grid.appendChild(h('div', { style: { textAlign: 'center', color: '#ccc', padding: '40px', gridColumn: '1 / -1' } }, '没有找到相关场馆'));
+  }
+
+  data.forEach(v => {
+    const card = h('div', { className: 'vc-card', onClick: () => enterVenue(v.id) });
+    const img = h('div', { className: 'vc-card-img', style: { background: v.color } });
+    img.appendChild(h('div', { className: 'fav', onClick: e => toggleFav(v.id, e) }, v.fav ? '❤️' : '🤍'));
+    card.appendChild(img);
+
+    const body = h('div', { className: 'vc-card-body' });
+    body.appendChild(h('div', { className: 'vc-card-title' }, v.name));
+    body.appendChild(h('div', { className: 'vc-card-meta' }, '★ ' + v.rating + ' · ' + v.distance + ' · ' + v.type));
+    body.appendChild(h('div', { style: { fontSize: '12px', color: '#666' } }, v.courts + ' 个场地'));
+
+    card.appendChild(body);
+    grid.appendChild(card);
+  });
+
+  scroll.appendChild(grid);
+  app.appendChild(scroll);
+}
+
+// ============================================================
+// BOOT
+// ============================================================
+function init() {
+  const params = new URLSearchParams(location.search);
+  const v = params.get('v');
+  if (v && VARIANTS.some(x => x.key === v)) state.variant = v;
+  render();
+}
+init();
+</script>
+</body>
+</html>
